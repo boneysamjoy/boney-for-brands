@@ -19,7 +19,8 @@ const fields = [
   ['engagement','working_hours_per_month','Working hours / month','number'],
   ['engagement','working_arrangement','Working arrangement'],['engagement','working_days_and_timings','Working days & timings (IST)']
 ];
-let user = null, clients = [], engagements = [], publications = [], data = null;
+let user = null, clients = [], companies = [], engagements = [], publications = [], data = null;
+let selectedBrandId = null, chooserVisible = true;
 let dirty = false, preview = false, busy = false, selectedEvent = -1;
 let queue = Promise.resolve();
 const isAdmin = () => user?.role === 'admin';
@@ -43,7 +44,8 @@ function api(action, body, params = {}) {
 function message(text='',error=false) { $('message').textContent=text; $('message').classList.toggle('error',error); $('message').setAttribute('role',error?'alert':'status'); }
 function setBusy(value) {
   busy=value; $('dashboard-fields').disabled=value;
-  for(const id of ['save','publish','client-picker','reporting-month','published-month','new-client','logout','access','preview','unpublish']) $(id).disabled=value;
+  for(const id of ['save','publish','client-picker','reporting-month','published-month','new-client','new-brand','create-company','all-dashboards','logout','access','preview','unpublish']) $(id).disabled=value;
+  document.querySelectorAll('[data-open-brand]').forEach(button=>button.disabled=value);
 }
 function changed() { dirty=true; $('publication-status').textContent='Unsaved changes'; }
 function mayLeave() { return !dirty || confirm('You have unsaved changes. Discard them and continue?'); }
@@ -60,7 +62,7 @@ function renderOverview() {
   $('overview').innerHTML=fields.map(([group,key,label,type='text'],i)=>{
     const value=data[group][key]??'';
     const limits=key==='dedicated_days_per_month'?' min="0" max="31" step="0.25"':key==='working_hours_per_month'?' min="0" max="744" step="0.25"':'';
-    const content=canEdit()?`<input data-group="${group}" data-key="${key}" type="${type}" value="${esc(value)}" ${key==='brand_name'?'required':''}${limits} ${type==='text'?'maxlength="1000"':''}>`:
+    const content=canEdit()?`<input data-group="${group}" data-key="${key}" type="${type}" value="${esc(value)}" ${key==='business_name'?'readonly':''} ${key==='brand_name'?'required':''}${limits} ${type==='text'?'maxlength="1000"':''}>`:
       `<div class="field-value">${esc(type==='date'?formatDate(value):value===''?'—':value)}</div>`;
     return `<div class="${i>=9?'terms-start':''}"><label>${esc(label)}${content}</label></div>`;
   }).join('');
@@ -103,9 +105,20 @@ function renderCalendar() {
 }
 function render() {
   document.body.classList.toggle('readonly',!canEdit()); document.body.classList.toggle('preview',preview);
-  $('dashboard').hidden=!data; $('empty-state').hidden=!!data;
+  $('dashboard').hidden=!data || chooserVisible; $('empty-state').hidden=!!data || chooserVisible;
+  $('dashboard-chooser').hidden=!chooserVisible;
+  $('workspace-navigation').hidden=chooserVisible;
+  $('workspace-title').hidden=chooserVisible;
+  $('section-navigation').hidden=chooserVisible||!data;
+  renderBrandNavigation();
   $('preview').hidden=!isAdmin()||!data; $('preview').textContent=preview?'Back to editing':'Preview client view';
-  if(!data) return;
+  if(!data) {
+    const brand=clients.find(c=>c.id===selectedBrandId);
+    $('brand-heading').textContent=brand?.brand_name||'Brand dashboard';
+    $('empty-text').textContent='There is no published dashboard for this brand yet. It will appear here when Boney publishes it.';
+    $('empty-state').querySelector('h2').textContent='Your dashboard is on its way.';
+    return;
+  }
   $('brand-heading').textContent=data.client.brand_name || 'New client';
   $('publication-date').textContent=data.publication?.published_at?'Last published '+new Date(data.publication.published_at).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})+' IST':'';
   const matches=data.publication && Number(data.publication.engagement_revision)===Number(data.engagement.revision)&&Number(data.publication.month_revision)===Number(data.month.revision);
@@ -114,28 +127,27 @@ function render() {
   renderOverview();renderOngoing();renderTasks();renderNotes();renderCalendar();
 }
 function populatePickers(preferredClient) {
-  if(isAdmin()) {
-    $('client-picker').innerHTML=clients.map(c=>`<option value="${esc(c.id)}">${esc(c.brand_name)}</option>`).join('');
-    if(preferredClient && clients.some(c=>c.id===preferredClient)) $('client-picker').value=preferredClient;
-  } else {
-    const unique=[...new Map(publications.map(p=>[p.client_id,p])).values()];
-    $('client-picker').innerHTML=unique.map(p=>`<option value="${esc(p.client_id)}">${esc(p.payload.overview.client.brand_name)}</option>`).join('');
-    if(preferredClient && unique.some(p=>p.client_id===preferredClient)) $('client-picker').value=preferredClient;
-    populatePublishedMonths();
-  }
+  $('client-picker').innerHTML=clients.map(c=>`<option value="${esc(c.id)}">${esc(c.brand_name)}</option>`).join('');
+  const chosen=preferredClient||selectedBrandId;
+  if(chosen && clients.some(c=>c.id===chosen)) $('client-picker').value=chosen;
+  if(!isAdmin())populatePublishedMonths();
+  renderChooser();
 }
 function populatePublishedMonths() {
   const choices=publications.filter(p=>p.client_id===$('client-picker').value);
   $('published-month').innerHTML=choices.map(p=>`<option value="${esc(p.month_id)}">${esc(formatMonth(p.reporting_month))}${engagements.length>1?' · '+esc(p.payload.overview.engagement.consulting_role):''}</option>`).join('');
 }
 async function refreshList(preferredClient) {
-  const list=await api('list');clients=list.clients||[];engagements=list.engagements||[];publications=list.publications||[];populatePickers(preferredClient);
+  const list=await api('list');clients=isAdmin()?(list.clients||[]):(list.brands||[]).map(b=>({...b,business_name:b.company_name}));
+  companies=list.companies||[...new Map(clients.map(b=>[b.company_id,{id:b.company_id,name:b.company_name}])).values()];
+  engagements=list.engagements||[];publications=list.publications||[];populatePickers(preferredClient);
 }
 async function loadSelected() {
   if(isAdmin()) {
     const engagement=engagements.find(e=>e.client_id===$('client-picker').value);
     if(!engagement) { data=null; dirty=false; render();return; }
     data=await api('load',undefined,{engagement:engagement.id,month:selectedMonth()});
+    if(data.engagement.revision===0&&!data.ongoing_tasks.length)data.ongoing_tasks=defaults.map(([c,activity])=>({category:categories[c],activity}));
   } else {
     const p=publications.find(p=>p.month_id===$('published-month').value);
     data=p?clientBundle(p):null;
@@ -143,15 +155,68 @@ async function loadSelected() {
   dirty=false;render();
 }
 async function enterWorkspace() {
-  user=await api('session');preview=false;data=null;dirty=false;
+  user=await api('session');preview=false;data=null;dirty=false;selectedBrandId=null;chooserVisible=true;
   $('account-email').textContent=user.email; $('account').hidden=false;
   $('login-screen').hidden=true;$('workspace').hidden=false;
   $('admin-month-wrap').hidden=!isAdmin();$('client-month-wrap').hidden=isAdmin();
   $('reporting-month').value=currentMonth();
   $('empty-text').textContent=isAdmin()?'Add your first client to get started.':'Your published dashboard will appear here once Boney shares it.';
   setBusy(true);
-  try { await refreshList();await loadSelected();message(); } finally { setBusy(false); }
+  try { await refreshList();render();message(); } finally { setBusy(false); }
 }
+
+function brandInitials(name) { return String(name).split(/\s+/).map(word=>word[0]).slice(0,2).join('').toUpperCase(); }
+function renderChooser() {
+  $('company-groups').innerHTML=companies.map(company=>{
+    const brands=clients.filter(b=>b.company_id===company.id);
+    if(!brands.length&&!isAdmin())return '';
+    return `<section class="company-group"><div class="company-group-title"><h2>${esc(company.name)}</h2><span>${brands.length} brand${brands.length===1?'':'s'}</span></div><div class="brand-card-grid">${brands.map((brand,index)=>`<button type="button" class="brand-card brand-tone-${index%3}" data-open-brand="${esc(brand.id)}"><span class="brand-monogram" aria-hidden="true">${esc(brandInitials(brand.brand_name))}</span><span class="brand-card-name">${esc(brand.brand_name)}</span><span class="brand-card-caption">${isAdmin()?'Manage brand dashboard':'View your dashboard'}</span><span class="brand-card-arrow" aria-hidden="true">→</span></button>`).join('')}</div></section>`;
+  }).join('')||`<div class="chooser-empty"><h2>${isAdmin()?'Your first company starts here.':'No dashboards shared yet.'}</h2><p>${isAdmin()?'Add a company and its brands to create their workspaces.':'Your brand dashboards will appear here when access has been granted.'}</p></div>`;
+}
+function renderBrandNavigation() {
+  const current=clients.find(c=>c.id===selectedBrandId);if(!current)return;
+  const company=companies.find(c=>c.id===current.company_id);
+  $('company-heading').textContent=company?.name||current.business_name;
+  $('brand-switcher').innerHTML=clients.filter(c=>c.company_id===current.company_id).map(c=>`<button type="button" data-open-brand="${esc(c.id)}" aria-pressed="${c.id===selectedBrandId}"><span class="brand-tab-dot" aria-hidden="true"></span>${esc(c.brand_name)}</button>`).join('');
+}
+async function chooseBrand(id) {
+  if(busy||!mayLeave())return;
+  const previous=selectedBrandId;setBusy(true);
+  try {
+    selectedBrandId=id;$('client-picker').value=id;preview=false;chooserVisible=false;
+    if(!isAdmin())populatePublishedMonths();
+    await loadSelected();message();
+  } catch(e){selectedBrandId=previous;message(e.message,true)}finally{setBusy(false)}
+}
+document.addEventListener('click',e=>{const button=e.target.closest('[data-open-brand]');if(button)chooseBrand(button.dataset.openBrand)});
+$('all-dashboards').onclick=()=>{if(!mayLeave())return;chooserVisible=true;data=null;dirty=false;preview=false;renderChooser();render();message()};
+function brandInputs() {
+  const old=[...$('brand-name-inputs').querySelectorAll('input')].map(el=>el.value);
+  const number=Math.max(1,Math.min(25,Number($('company-form').elements.brand_count.value)||1));
+  $('brand-name-inputs').innerHTML=Array.from({length:number},(_,i)=>`<label>Brand ${i+1}<input name="brand_${i}" required maxlength="200" value="${esc(old[i]||'')}" placeholder="${i===0?'e.g. Neuherbs':i===1?'e.g. MyShake':'Brand name'}"></label>`).join('');
+}
+function openCompanySetup(){if(!mayLeave())return;$('company-form').reset();$('brand-name-inputs').replaceChildren();brandInputs();$('company-message').textContent='';$('company-dialog').showModal()}
+$('create-company').onclick=openCompanySetup;
+$('company-form').elements.brand_count.oninput=brandInputs;
+$('company-form').onsubmit=async e=>{
+  e.preventDefault();if(busy)return;const form=e.target,button=form.querySelector('[type=submit]');button.disabled=true;
+  const names=[...$('brand-name-inputs').querySelectorAll('input')].map(el=>el.value.trim());
+  try {
+    await api('create-company',{company_name:form.elements.company_name.value.trim(),brand_names:names});
+    dirty=false;data=null;chooserVisible=true;preview=false;await refreshList();render();$('company-dialog').close();message('Company created. Choose a brand dashboard to enter its engagement details.');
+  } catch(e){$('company-message').textContent=e.message}finally{button.disabled=false}
+};
+$('new-brand').onclick=()=>{
+  if(!mayLeave())return;$('brand-form').reset();$('brand-message').textContent='';$('brand-company-label').textContent=$('company-heading').textContent;$('brand-dialog').showModal();
+};
+$('brand-form').onsubmit=async e=>{
+  e.preventDefault();if(busy)return;const brand=clients.find(c=>c.id===selectedBrandId);if(!brand)return;
+  const button=e.target.querySelector('[type=submit]');button.disabled=true;
+  try {
+    const result=await api('add-brand',{company_id:brand.company_id,brand_name:e.target.elements.brand_name.value.trim()});
+    await refreshList(selectedBrandId);$('brand-dialog').close();await chooseBrand(result.client_id);message('New brand created. Enter its engagement details and save the monthly draft.');
+  } catch(e){$('brand-message').textContent=e.message}finally{button.disabled=false}
+};
 async function saveDraft() {
   if(!$('dashboard-form').reportValidity()) throw new Error('Please complete the highlighted fields.');
   const saved=await api('save',structuredClone(data));data=saved;dirty=false;await refreshList(saved.client.id);render();
@@ -172,7 +237,7 @@ $('login-form').addEventListener('submit',async e=>{
   catch(error){message(error.message,true)}finally{button.disabled=false}
 });
 $('logout').onclick=()=>{if(!mayLeave())return;withBusy(async()=>{await api('logout',{});dirty=false;data=null;user=null;$('workspace').hidden=true;$('account').hidden=true;$('login-screen').hidden=false;message('Signed out.');})};
-$('new-client').onclick=()=>{if(!mayLeave())return;data=freshClient();dirty=false;preview=false;render();message('Enter the engagement details, then save your first monthly draft.');$('overview').querySelector('[data-key="brand_name"]').focus()};
+$('new-client').onclick=openCompanySetup;
 $('preview').onclick=()=>{preview=!preview;render();message(preview?'Preview of your current working copy. Only published information is visible to the client.':'Back to editing.');};
 $('client-picker').onchange=()=>{if(!mayLeave()){if(data)$('client-picker').value=data.client.id;return}if(!isAdmin())populatePublishedMonths();withBusy(async()=>{await loadSelected();message()})};
 $('reporting-month').onchange=()=>{if(!$('reporting-month').value||!mayLeave()){if(data)$('reporting-month').value=data.month.reporting_month.slice(0,7);return}withBusy(async()=>{await loadSelected();message()})};
@@ -222,9 +287,11 @@ $('access').onclick=()=>{
 };
 async function changeAccess(action) {
   const form=$('access-form');if(!form.reportValidity())return;const email=form.elements.email.value.trim();
-  if(!confirm((action==='grant-access'?'Grant view-only access to all published months for ':'Remove access to ')+data.client.brand_name+' for '+email+'?'))return;
+  const allBrands=form.elements.scope.value==='company';
+  const target=allBrands?'all current and future brands in '+$('company-heading').textContent:data.client.brand_name;
+  if(!confirm((action==='grant-access'?'Grant view-only access to ':'Remove access to ')+target+' for '+email+'?'))return;
   const buttons=form.querySelectorAll('button');buttons.forEach(b=>b.disabled=true);
-  try {await api(action,{client_id:data.client.id,email});$('access-message').textContent=action==='grant-access'?'View-only access granted. No invitation email was sent.':'Client access removed.'}
+  try {await api(allBrands?(action==='grant-access'?'grant-company-access':'revoke-company-access'):action,{client_id:data.client.id,company_id:clients.find(c=>c.id===selectedBrandId)?.company_id,email});$('access-message').textContent=action==='grant-access'?'View-only access granted. No invitation email was sent.':allBrands?'Company-wide access removed. Separately granted brand access is retained.':'Brand-specific access removed. Any company-wide access is retained.'}
   catch(e){$('access-message').textContent=e.message}finally{buttons.forEach(b=>b.disabled=false)}
 }
 $('access-form').onsubmit=e=>{e.preventDefault();changeAccess('grant-access')};$('revoke-access').onclick=()=>changeAccess('revoke-access');

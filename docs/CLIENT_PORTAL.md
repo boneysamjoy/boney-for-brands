@@ -1,7 +1,28 @@
 # Consulting portal
 
-Review branch: `feature/client-consulting-portal`. Entry point: `/consulting-portal`.
+Company/brand upgrade review branch: `feature/company-brand-dashboards`. Entry point: `/consulting-portal`.
+The existing working preview remains on `feature/client-consulting-portal` until migration 003 can be applied and the upgrade reviewed.
 The existing home page and Airtable onboarding portal are retained.
+
+## Company and brand dashboards
+
+After login, everyone starts at **Choose your dashboard**, with brand cards grouped under companies.
+Brand buttons stay visible inside each dashboard. A permitted but unpublished brand opens an empty
+state rather than showing another brand's data. Admin setup asks for company name, brand count and
+brand names. Additional brands can be added later with **Add brand**.
+
+This upgrade uses migration `003_companies_and_brands.sql` after 001 and 002. It backfills companies
+from existing business names while preserving dashboards and individual-brand access. It does not
+create real brands or widen user access automatically.
+
+Migration 003 is currently **pending in the live Mumbai project**. It has passed local database tests.
+Before updating the working preview, apply 003 once, then deploy this upgrade. Add MyShake to Global
+Healthfit through **Add brand**; do not copy Neuherbs' hours, terms or monthly content into it.
+Existing test-brand permissions remain unchanged until explicitly assigned to the second brand.
+
+Access can be granted for **This brand only** or **All brands in this company, including future brands**.
+These are separate grants: removing one does not remove the other. Only permitted brands appear in
+client accounts. New brand content remains private until its monthly dashboard is published.
 
 ## What is included
 

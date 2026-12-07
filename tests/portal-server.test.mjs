@@ -46,16 +46,16 @@ test('invalid refresh credentials clear the session',async()=>{
   const r=await invoke({headers:{cookie:'bfb_portal_refresh=expired'},fetcher:async()=>response(400,{})});assert.equal(r.statusCode,401);assert.match(r.headers['Set-Cookie'][0],/Max-Age=0/);
 });
 test('a client cannot execute any administrator write',async()=>{
-  for(const action of ['save','publish','unpublish','grant-access','revoke-access']){
+  for(const action of ['save','publish','unpublish','grant-access','revoke-access','create-company','add-brand','grant-company-access','revoke-company-access']){
     const r=await invoke({method:'POST',action,body:{},headers:{cookie:'bfb_portal_access=client'},fetcher:loggedIn(false)});assert.equal(r.statusCode,403,action);
   }
 });
 test('write actions cannot be triggered by GET',async()=>{
-  for(const action of ['login','logout','save','publish','unpublish','grant-access','revoke-access'])assert.equal((await invoke({action})).statusCode,405);
+  for(const action of ['login','logout','save','publish','unpublish','grant-access','revoke-access','create-company','add-brand','grant-company-access','revoke-company-access'])assert.equal((await invoke({action})).statusCode,405);
 });
 test('client reads carry the user JWT, never a service credential',async()=>{
   let verified=false;const r=await invoke({action:'list',headers:{cookie:'bfb_portal_access=client-jwt'},fetcher:loggedIn(false,(url,options)=>{
-    assert.match(url,/portal_publications/);assert.equal(options.headers.apikey,'sb_publishable_test');assert.equal(options.headers.Authorization,'Bearer client-jwt');verified=true;return response(200,[]);
+    assert.match(url,/portal_publications|portal_accessible_brands/);assert.equal(options.headers.apikey,'sb_publishable_test');assert.equal(options.headers.Authorization,'Bearer client-jwt');verified=true;return response(200,[]);
   })});assert.equal(r.statusCode,200);assert.equal(verified,true);
 });
 test('database revision conflicts are surfaced as 409',async()=>{
@@ -74,4 +74,14 @@ test('draft validation handles blank commitments and rejects invalid inputs',()=
 });
 test('upstream rate limits are preserved without leaking provider errors',async()=>{
   const r=await invoke({method:'POST',action:'login',body:{email:'owner@example.com',password:'x'},fetcher:async()=>response(429,{secret:'do not return'})});assert.equal(r.statusCode,429);assert.equal(JSON.stringify(r.body).includes('secret'),false);
+});
+test('company creation rejects duplicate and empty brand names',async()=>{
+  for(const brand_names of [['Neuherbs',' neuherbs '],[],['']]){
+    const r=await invoke({method:'POST',action:'create-company',body:{company_name:'Global Healthfit',brand_names},headers:{cookie:'bfb_portal_access=admin'},fetcher:loggedIn(true)});assert.equal(r.statusCode,400);
+  }
+});
+test('company access uses a company-scoped RPC under the administrator JWT',async()=>{
+  let called=false;const r=await invoke({method:'POST',action:'grant-company-access',body:{company_id:clientId,email:'client@example.com'},headers:{cookie:'bfb_portal_access=admin'},fetcher:loggedIn(true,(url,opts)=>{
+    assert.match(url,/portal_grant_company_access$/);assert.equal(opts.headers.Authorization,'Bearer admin');assert.equal(JSON.parse(opts.body).target_company,clientId);called=true;return response(200,null);
+  })});assert.equal(r.statusCode,200);assert.equal(called,true);
 });
