@@ -1,0 +1,50 @@
+// Run using an external disposable PGlite install, not the live Supabase project:
+// PGLITE_MODULE=/absolute/path/to/pglite/dist/index.js node tests/database-check.mjs
+import { readFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import assert from 'node:assert/strict';
+const {PGlite}=await import(process.env.PGLITE_MODULE||'@electric-sql/pglite');
+const db=new PGlite();
+await db.exec(`create role anon; create role authenticated; create schema auth;
+create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz);
+create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
+grant usage on schema auth to authenticated; grant execute on function auth.uid() to authenticated;`);
+for(const file of ['001_initial_schema.sql','002_dashboard_operations.sql'])await db.exec(await readFile(new URL('../supabase/migrations/'+file,import.meta.url),'utf8'));
+const owner=randomUUID(),clientA=randomUUID(),clientB=randomUUID();
+for(const [id,email] of [[owner,'owner@example.com'],[clientA,'a@example.com'],[clientB,'b@example.com']])await db.query('insert into auth.users values($1,$2,now())',[id,email]);
+await db.query('insert into public.portal_admins(user_id) values($1)',[owner]);
+async function asUser(id){await db.exec('reset role');await db.query("select set_config('request.jwt.claim.sub',$1,false)",[id]);await db.exec('set role authenticated')}
+async function query(sql,args=[]){return (await db.query(sql,args)).rows}
+async function scalar(sql,args=[]){return Object.values((await query(sql,args))[0])[0]}
+function draft(brand){return {client:{id:randomUUID(),brand_name:brand},engagement:{id:randomUUID(),revision:0,consultant_name:'Boney',consulting_role:'Consultant'},month:{id:randomUUID(),reporting_month:'2026-12-01',revision:0},ongoing_tasks:[{category:'Strategy',activity:'Brand guidance'}],additional_tasks:[],notes:'Initial notes',calendar_entries:[]}}
+async function save(d){return scalar('select public.portal_save_dashboard($1::jsonb)',[JSON.stringify(d)])}
+await asUser(owner);assert.equal(await scalar('select public.portal_is_admin()'),true);
+let a=await save(draft('Client A')),b=await save(draft('Client B'));
+await db.query('select public.portal_grant_client_access($1,$2)',[a.client.id,'a@example.com']);
+await db.query('select public.portal_grant_client_access($1,$2)',[b.client.id,'b@example.com']);
+await db.query('select public.portal_publish_month($1)',[a.month.id]);await db.query('select public.portal_publish_month($1)',[b.month.id]);
+const stale=structuredClone(a);a.notes='Private changed note';a.client.brand_name='Private draft name';a=await save(a);
+await assert.rejects(()=>save(stale),e=>e.code==='40001');
+const invalid=structuredClone(a);invalid.client.brand_name='MUST ROLL BACK';invalid.calendar_entries=[{title:'Wrong month',activity_date:'2027-01-02'}];
+await assert.rejects(()=>save(invalid),/reporting month/);
+assert.equal(await scalar('select brand_name from public.portal_clients where id=$1',[a.client.id]),'Private draft name');
+const valid=structuredClone(a);valid.calendar_entries=[{title:'Review',activity_date:'2026-12-15',start_time:'11:00',end_time:'12:00'},{title:'Office visit',activity_date:'2026-12-15'}];
+valid.additional_tasks=[{activity:'Review',planned_date:'2026-12-18',status:'Planned'}];a=await save(valid);
+assert.equal(a.calendar_entries.length,2);assert.equal(a.additional_tasks.length,1);
+await asUser(clientA);assert.equal(await scalar('select public.portal_is_admin()'),false);
+assert.equal((await query('select * from public.portal_clients')).length,0);
+assert.equal((await query('select * from public.portal_notes')).length,0);
+const visible=await query('select * from public.portal_publications');assert.equal(visible.length,1);assert.equal(visible[0].client_id,a.client.id);
+assert.equal(visible[0].payload.notes,'Initial notes');assert.equal(visible[0].payload.overview.client.brand_name,'Client A');
+await assert.rejects(()=>db.query("insert into public.portal_clients(brand_name) values('unauthorised')"),/row-level security/);
+await assert.rejects(()=>save(a),/Administrator access/);
+await assert.rejects(()=>db.query('select public.portal_grant_client_access($1,$2)',[b.client.id,'a@example.com']),/Administrator access/);
+await assert.rejects(()=>db.query('select public.portal_publish_month($1)',[a.month.id]),/Administrator access/);
+await assert.rejects(()=>db.query('select * from public.portal_admins'),/permission denied/);
+await asUser(clientB);assert.equal((await query('select * from public.portal_publications'))[0].client_id,b.client.id);
+await asUser(owner);await db.query('select public.portal_publish_month($1)',[a.month.id]);
+await asUser(clientA);assert.equal((await query('select payload from public.portal_publications'))[0].payload.notes,'Private changed note');
+await asUser(owner);await db.query('select public.portal_revoke_client_access($1,$2)',[a.client.id,'a@example.com']);
+await asUser(clientA);assert.equal((await query('select * from public.portal_publications')).length,0);
+await db.exec('reset role; set role anon');await assert.rejects(()=>db.query('select * from public.portal_publications'),/permission denied/);
+await db.close();console.log('PASS: both migrations; atomic save/rollback; revision conflicts; monthly date validation; multi-event calendar; draft/publish isolation; cross-client isolation; denied client writes/admin escalation; revoked access; anonymous denial.');

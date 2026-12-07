@@ -1,0 +1,7 @@
+{
+  "name": "boney-for-brands",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22 <25" },
+  "scripts": { "test": "node --test tests/portal-server.test.mjs" }
+}
