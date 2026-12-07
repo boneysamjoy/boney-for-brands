@@ -17,7 +17,15 @@ ongoing activities, additional tasks, notes and calendar together. A withdrawal 
 Changing overview/ongoing activities affects the working engagement, while earlier publications remain unchanged.
 There is no automatic rollover of additional tasks, notes or calendar entries.
 
-## Setup checklist (guided with Boney)
+## Preview setup status
+
+- 8 December 2026: migrations 001 and 002 are applied successfully to the Mumbai project. **Do not rerun them there.**
+- The owner portal account has administrator access.
+- `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` are saved in Vercel for **Preview only**.
+- Production environment settings and the production Git branch are unchanged.
+- Deployed sign-in and real-account isolation checks are still pending.
+
+## Setup checklist for a new installation (guided with Boney)
 
 1. The Mumbai project `murkhefdctuntiriyaak` already has the initial schema (`001_initial_schema.sql`). **Do not run 001 again there.**
 2. The owner account has already been added and approved as an administrator. No owner email, UUID or password is embedded in this repository.
