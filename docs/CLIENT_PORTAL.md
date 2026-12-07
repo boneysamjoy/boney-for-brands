@@ -94,3 +94,17 @@ Real deployed account isolation must also be verified before production approval
 Atomic saves replace the draft's task and calendar rows in one transaction. Revisions reject stale tabs
 instead of overwriting another save. Re-open/reload the dashboard after a conflict. There is no realtime
 editing or edit history in this version. Drafts save explicitly; unsaved navigation prompts before discarding.
+
+## Wix website integration
+
+The public website is hosted on Wix, separately from this Vercel portal. Its logo and navigation
+are matched in the portal header. Home/About Us/Services/Portfolio link to the Wix website;
+Client's Portal points to this portal. The logo is a local copy of the website's existing asset.
+Account details and sign-out remain in a separate private-portal bar. The mobile menu works with
+native keyboard-accessible disclosure controls. Ongoing activity text is 16px, with larger category
+headings, section cards and notes. The mobile calendar scrolls horizontally to keep entries readable.
+
+The intended permanent portal address is portal.boneyforbrands.com. It is not configured yet.
+Launch requires Vercel Production Supabase settings, a Vercel custom domain, DNS configuration
+with the domain provider, and updating the Client's Portal link in Wix. Merging GitHub code does
+not modify the Wix website or its navigation. User authorised finishing setup on 8 December 2026.

@@ -3,9 +3,9 @@ const fs=require('node:fs/promises'),path=require('node:path'),http=require('nod
 const {randomUUID}=require('node:crypto');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 (async()=>{
-  const {default:binary}=await import(process.env.CHROMIUM_MODULE||'@sparticuz/chromium');
+  const binary=process.env.CHROMIUM_PATH?{executablePath:async()=>process.env.CHROMIUM_PATH,args:['--no-sandbox']}:(await import(process.env.CHROMIUM_MODULE||'@sparticuz/chromium')).default;
   const root=path.resolve(__dirname,'..');
-  const server=http.createServer(async(req,res)=>{try{let pathname=new URL(req.url,'http://localhost').pathname;if(pathname==='/consulting-portal')pathname='/consulting-portal.html';const file=path.resolve(root,'.'+pathname);if(!file.startsWith(root+path.sep))throw Error();const bytes=await fs.readFile(file);res.setHeader('Content-Type',file.endsWith('.mjs')?'text/javascript':file.endsWith('.css')?'text/css':'text/html');res.end(bytes)}catch{res.statusCode=404;res.end('Not found')}});
+  const server=http.createServer(async(req,res)=>{try{let pathname=new URL(req.url,'http://localhost').pathname;if(pathname==='/consulting-portal')pathname='/consulting-portal.html';const file=path.resolve(root,'.'+pathname);if(!file.startsWith(root+path.sep))throw Error();const bytes=await fs.readFile(file);res.setHeader('Content-Type',file.endsWith('.mjs')?'text/javascript':file.endsWith('.css')?'text/css':file.endsWith('.png')?'image/png':'text/html');res.end(bytes)}catch{res.statusCode=404;res.end('Not found')}});
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const origin='http://127.0.0.1:'+server.address().port;
   const browser=await chromium.launch({headless:true,executablePath:await binary.executablePath(),args:binary.args});
   const page=await browser.newPage({viewport:{width:1440,height:1050}});
@@ -31,6 +31,10 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
     await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(output)});
   });
   await page.goto(origin+'/consulting-portal');await page.getByRole('heading',{name:'Choose your dashboard.',exact:true}).waitFor();
+  await page.locator('.site-logo img').waitFor();
+  assert.equal(await page.locator('.site-logo img').evaluate(img=>img.complete&&img.naturalWidth>0),true);
+  assert.equal(await page.locator('.desktop-navigation a').count(),5);
+  assert.equal(await page.locator('.desktop-navigation a[aria-current="page"]').getAttribute('href'),'/consulting-portal');
   assert.equal(await page.locator('#dashboard').isVisible(),false);
   await page.getByRole('button',{name:'+ Add company',exact:true}).click();
   await page.getByLabel('Company / Business name',{exact:true}).fill('Global Healthfit');await page.getByLabel('How many brands?',{exact:true}).fill('2');
@@ -55,7 +59,14 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
   assert.equal(await page.locator('#notes-area img').count(),0);assert.equal(await page.getByRole('button',{name:'Save draft',exact:true}).isVisible(),false);assert.equal(await page.locator('.calendar-event').count(),2);
   await page.getByRole('button',{name:/Office visit on/}).click();assert.equal(await page.getByLabel('Activity',{exact:true}).isEnabled(),false);await page.getByRole('button',{name:'Close calendar editor',exact:true}).click();
   await page.screenshot({path:'/tmp/bfb-layered-client.png',fullPage:true});
-  await page.setViewportSize({width:390,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);await page.screenshot({path:'/tmp/bfb-layered-mobile.png',fullPage:true});
+  await page.setViewportSize({width:390,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  await page.locator('.mobile-navigation summary').click();
+  assert.equal(await page.getByRole('navigation',{name:'Mobile website',exact:true}).isVisible(),true);
+  assert.equal(await page.getByRole('navigation',{name:'Mobile website',exact:true}).getByRole('link',{name:'Portfolio',exact:true}).getAttribute('href'),'https://www.boneyforbrands.com/portfolio');
+  await page.locator('.mobile-navigation summary').press('Enter');
+  assert.equal(await page.getByRole('navigation',{name:'Mobile website',exact:true}).isVisible(),false);
+  assert.equal(await page.locator('.ongoing-items .activity').first().evaluate(el=>getComputedStyle(el).fontSize),'16px');
+  await page.screenshot({path:'/tmp/bfb-layered-mobile.png',fullPage:true});
   await page.getByRole('button',{name:'← All dashboards',exact:true}).click();assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);await page.screenshot({path:'/tmp/bfb-chooser-mobile.png',fullPage:true});
   // A brand-specific user never receives a button for an unassigned sibling brand.
   allowed=[clients.find(c=>c.brand_name==='Neuherbs').id];await page.reload();await page.getByRole('heading',{name:'Choose your dashboard.',exact:true}).waitFor();assert.equal(await page.getByRole('button',{name:/MyShake.*View your dashboard/}).count(),0);
