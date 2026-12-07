@@ -1,7 +1,7 @@
 # Consulting portal
 
-Company/brand upgrade review branch: `feature/company-brand-dashboards`. Entry point: `/consulting-portal`.
-The existing working preview remains on `feature/client-consulting-portal` until migration 003 can be applied and the upgrade reviewed.
+Working preview branch: `feature/client-consulting-portal`. Entry point: `/consulting-portal`.
+The company/brand upgrade is enabled in the test preview; production launch still requires approval.
 The existing home page and Airtable onboarding portal are retained.
 
 ## Company and brand dashboards
@@ -15,10 +15,11 @@ This upgrade uses migration `003_companies_and_brands.sql` after 001 and 002. It
 from existing business names while preserving dashboards and individual-brand access. It does not
 create real brands or widen user access automatically.
 
-Migration 003 is currently **pending in the live Mumbai project**. It has passed local database tests.
-Before updating the working preview, apply 003 once, then deploy this upgrade. Add MyShake to Global
-Healthfit through **Add brand**; do not copy Neuherbs' hours, terms or monthly content into it.
-Existing test-brand permissions remain unchanged until explicitly assigned to the second brand.
+Migration 003 was applied successfully to the Mumbai project on 8 December 2026. Do not rerun it.
+Global Healthfit now contains Neuherbs and an empty MyShake engagement. Neuherbs terms and monthly
+content were preserved. The existing test account has explicit brand-only access to both brands;
+it has no company-wide grant or administrator access. Live RLS checks confirm that it cannot read
+drafts and sees only its assigned brand labels and published snapshots.
 
 Access can be granted for **This brand only** or **All brands in this company, including future brands**.
 These are separate grants: removing one does not remove the other. Only permitted brands appear in
@@ -40,18 +41,17 @@ There is no automatic rollover of additional tasks, notes or calendar entries.
 
 ## Preview setup status
 
-- 8 December 2026: migrations 001 and 002 are applied successfully to the Mumbai project. **Do not rerun them there.**
+- 8 December 2026: migrations 001, 002 and 003 are applied successfully to the Mumbai project. **Do not rerun them there.**
 - The owner portal account has administrator access.
 - `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` are saved in Vercel for **Preview only**.
 - Production environment settings and the production Git branch are unchanged.
-- Deployed sign-in and real-account isolation checks are still pending.
+- Deployed sign-in was tested with the owner and test client. Database checks confirm the test client sees both assigned brands, one Neuherbs publication and no private drafts. The refreshed browser layout was tested with mocked API data; user review of the updated preview remains pending.
 
 ## Setup checklist for a new installation (guided with Boney)
 
 1. The Mumbai project `murkhefdctuntiriyaak` already has the initial schema (`001_initial_schema.sql`). **Do not run 001 again there.**
 2. The owner account has already been added and approved as an administrator. No owner email, UUID or password is embedded in this repository.
-3. With approval, run `supabase/migrations/002_dashboard_operations.sql` once in that project's SQL Editor.
-   It adds atomic draft saves, draft loading, revision checks and client-account linking.
+3. Migrations 002 and 003 are already applied to Mumbai. For a new installation, run 001, 002 and 003 once in order.
 4. In the Vercel project's **Preview** environment variables, set `SUPABASE_URL` to the Mumbai project URL
    and `SUPABASE_PUBLISHABLE_KEY` to that project's public publishable key (or legacy anon key).
    Do not use a service-role key, secret key or database password. Production settings wait for launch approval.
