@@ -10,6 +10,13 @@ const defaults = [
   [2,'Creative supervision of internal and external teams'],[2,'Maintenance of brand identity and communication standards']
 ];
 const statuses = ['Planned','In progress','Under review','Completed','On hold','Cancelled'];
+const advisorySections = {
+  focus:{limit:10,add:'priority',empty:'No priorities recorded for this month.',fields:[['title','Priority','text'],['why','Why it matters','textarea']]},
+  recommendations:{limit:30,add:'recommendation',empty:'No strategic recommendations recorded for this month.',fields:[['title','Recommendation title','text'],['observation','Observation','textarea'],['recommendation','Recommended action','textarea'],['benefit','Expected benefit','textarea']]},
+  attention:{limit:50,add:'request',empty:'No decisions or inputs requested for this month.',fields:[['title','Decision / input needed','text'],['details','Context / what is needed','textarea'],['owner','Client owner','text'],['due_date','Response needed by','date'],['status','Request status','select']]}
+};
+const attentionStatuses=['Awaiting input','In discussion','Resolved'];
+const blankAdvisory=()=>({focus:[],recommendations:[],attention:[]});
 const fields = [
   ['client','representative_name','Client representative'],['client','representative_designation','Designation'],
   ['client','business_name','Business / Company name'],['client','brand_name','Brand / Client name'],
@@ -54,10 +61,10 @@ function formatDate(value) { return value ? new Date(value+'T12:00:00Z').toLocal
 function freshClient() {
   return {client:{id:crypto.randomUUID(),brand_name:'',business_name:'',representative_name:'',representative_designation:'',contact_email:''},
     engagement:{id:crypto.randomUUID(),revision:0,consultant_name:'Boney Samuel Joy',consulting_role:'Brand Strategy & Communication Consultant',start_date:null,end_date:null,dedicated_days_per_month:null,working_hours_per_month:null,working_arrangement:'',working_days_and_timings:'',timezone:'Asia/Kolkata'},
-    month:{id:crypto.randomUUID(),reporting_month:selectedMonth(),revision:0},ongoing_tasks:defaults.map(([c,activity])=>({category:categories[c],activity})),additional_tasks:[],notes:'',calendar_entries:[],publication:null};
+    month:{id:crypto.randomUUID(),reporting_month:selectedMonth(),revision:0},ongoing_tasks:defaults.map(([c,activity])=>({category:categories[c],activity})),additional_tasks:[],advisory:blankAdvisory(),notes:'',calendar_entries:[],publication:null};
 }
 function clientBundle(p) { return {client:p.payload.overview.client,engagement:p.payload.overview.engagement,
-  month:{id:p.month_id,reporting_month:p.reporting_month,revision:p.payload.month_revision},ongoing_tasks:p.payload.ongoing_tasks || [],additional_tasks:p.payload.additional_tasks || [],notes:p.payload.notes || '',calendar_entries:p.payload.calendar_entries || [],publication:{published_at:p.published_at}}; }
+  month:{id:p.month_id,reporting_month:p.reporting_month,revision:p.payload.month_revision},ongoing_tasks:p.payload.ongoing_tasks || [],additional_tasks:p.payload.additional_tasks || [],advisory:p.payload.advisory||blankAdvisory(),notes:p.payload.notes || '',calendar_entries:p.payload.calendar_entries || [],publication:{published_at:p.published_at}}; }
 function renderOverview() {
   $('overview').innerHTML=fields.map(([group,key,label,type='text'],i)=>{
     const value=data[group][key]??'';
@@ -76,6 +83,24 @@ function renderOngoing() {
   }).join('') || '<p class="empty-line">No ongoing activities recorded.</p>';
 }
 function options(list,value) { return list.map(v=>`<option ${v===value?'selected':''}>${esc(v)}</option>`).join(''); }
+function renderAdvisory() {
+  data.advisory ??= blankAdvisory();
+  for(const [key,section] of Object.entries(advisorySections)) {
+    const items=data.advisory[key]??=[];
+    document.querySelector(`[data-add-advisory="${key}"]`).disabled=items.length>=section.limit;
+    $(key+'-entries').innerHTML=items.length?items.map((item,index)=>{
+      const state=key==='attention'?`<span class="attention-state ${item.status==='Resolved'?'resolved':''}">${esc(item.status||'Awaiting input')}</span>`:'';
+      const head=`<div class="advisory-card-head"><div><span class="advisory-index">${esc(section.add.toUpperCase())} ${String(index+1).padStart(2,'0')}</span>${canEdit()?'':`<h3>${esc(item.title)}</h3>`}</div>${canEdit()?`<button class="remove admin-control" type="button" data-remove-advisory="${key}" data-index="${index}" aria-label="Remove ${section.add} ${index+1}">Remove</button>`:state}</div>`;
+      const content=section.fields.filter(([field])=>canEdit()||field!=='title').map(([field,label,type])=>{
+        const value=item[field]||'';const attributes=`data-advisory="${key}" data-index="${index}" data-key="${field}" aria-label="${esc(label)}"`;
+        if(!canEdit())return `<div class="${type==='textarea'?'wide':''}"><span class="advisory-label">${esc(label)}</span><p class="advisory-value">${esc(type==='date'?formatDate(value):value||'—')}</p></div>`;
+        const control=type==='textarea'?`<textarea ${attributes} rows="3" maxlength="5000">${esc(value)}</textarea>`:type==='select'?`<select ${attributes}>${options(attentionStatuses,value||'Awaiting input')}</select>`:`<input ${attributes} type="${type}" value="${esc(value)}" ${field==='title'?'required':''} maxlength="${field==='title'?200:500}">`;
+        return `<label class="${type==='textarea'||field==='title'?'wide':''}">${esc(label)}${control}</label>`;
+      }).join('');
+      return `<article class="advisory-card">${head}<div class="advisory-grid">${content}</div></article>`;
+    }).join(''):`<p class="advisory-empty">${esc(section.empty)}</p>`;
+  }
+}
 function renderTasks() {
   const keys=['activity','objective','consultant_involvement','optional_output','planned_date','status','remarks'];
   $('tasks-table').hidden=!data.additional_tasks.length; $('tasks-empty').hidden=!!data.additional_tasks.length;
@@ -124,7 +149,7 @@ function render() {
   const matches=data.publication && Number(data.publication.engagement_revision)===Number(data.engagement.revision)&&Number(data.publication.month_revision)===Number(data.month.revision);
   $('publication-status').textContent=!isAdmin()?'Published':dirty?'Unsaved changes':!data.publication?'Private draft':matches?'Published':'Draft changes · Previously published';
   $('unpublish').hidden=!data.publication;
-  renderOverview();renderOngoing();renderTasks();renderNotes();renderCalendar();
+  renderOverview();renderOngoing();renderAdvisory();renderTasks();renderNotes();renderCalendar();
 }
 function populatePickers(preferredClient) {
   $('client-picker').innerHTML=clients.map(c=>`<option value="${esc(c.id)}">${esc(c.brand_name)}</option>`).join('');
@@ -248,12 +273,18 @@ $('dashboard-form').addEventListener('input',e=>{
   if(el.dataset.group){data[el.dataset.group][k]=el.type==='number'?(el.value===''?null:Number(el.value)):el.value;if(k==='brand_name')$('brand-heading').textContent=el.value||'New client';changed()}
   else if(el.dataset.ongoing!==undefined){data.ongoing_tasks[Number(el.dataset.ongoing)][k]=el.value;changed()}
   else if(el.dataset.task!==undefined){data.additional_tasks[Number(el.dataset.task)][k]=el.value;changed()}
+  else if(el.dataset.advisory){data.advisory[el.dataset.advisory][Number(el.dataset.index)][k]=el.value;changed()}
   else if(el.id==='notes'){data.notes=el.value;changed()}
 });
 $('dashboard-form').addEventListener('change',e=>{if(e.target.dataset.ongoing!==undefined&&e.target.dataset.key==='category')renderOngoing()});
 $('add-ongoing').onclick=()=>{data.ongoing_tasks.push({category:categories[0],activity:''});changed();renderOngoing();$('ongoing-list').querySelectorAll('[data-key="activity"]')[data.ongoing_tasks.length-1]?.focus()};
 $('add-task').onclick=()=>{data.additional_tasks.push({activity:'',objective:'',consultant_involvement:'',optional_output:'',planned_date:'',status:'Planned',remarks:''});changed();renderTasks();$('task-rows').lastElementChild?.querySelector('textarea')?.focus()};
 $('dashboard-form').addEventListener('click',e=>{
+  if(canEdit()&&!busy){
+    const add=e.target.closest('[data-add-advisory]'),remove=e.target.closest('[data-remove-advisory]');
+    if(add){const key=add.dataset.addAdvisory,section=advisorySections[key];if(data.advisory[key].length>=section.limit)return;data.advisory[key].push(Object.fromEntries(section.fields.map(([field])=>[field,field==='status'?'Awaiting input':''])));changed();renderAdvisory();$(key+'-entries').lastElementChild?.querySelector('input')?.focus();return;}
+    if(remove){const key=remove.dataset.removeAdvisory;if(!confirm('Remove this '+advisorySections[key].add+' from the working copy?'))return;data.advisory[key].splice(Number(remove.dataset.index),1);changed();renderAdvisory();return;}
+  }
   if(!canEdit()||busy)return;const ongoing=e.target.closest('[data-remove-ongoing]'),task=e.target.closest('[data-remove-task]');
   if(ongoing){if(!confirm('Remove this ongoing activity from the working copy?'))return;data.ongoing_tasks.splice(Number(ongoing.dataset.removeOngoing),1);changed();renderOngoing()}
   if(task){if(!confirm('Remove this additional task from the working copy?'))return;data.additional_tasks.splice(Number(task.dataset.removeTask),1);changed();renderTasks()}

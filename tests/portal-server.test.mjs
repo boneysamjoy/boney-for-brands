@@ -75,6 +75,12 @@ test('draft validation handles blank commitments and rejects invalid inputs',()=
 test('upstream rate limits are preserved without leaking provider errors',async()=>{
   const r=await invoke({method:'POST',action:'login',body:{email:'owner@example.com',password:'x'},fetcher:async()=>response(429,{secret:'do not return'})});assert.equal(r.statusCode,429);assert.equal(JSON.stringify(r.body).includes('secret'),false);
 });
+test('monthly advisory validation rejects malformed entries and impossible response dates',()=>{
+  const draft={client:{id:clientId,brand_name:'Client'},engagement:{id:clientId},month:{id:clientId,reporting_month:'2026-12-01'},ongoing_tasks:[],additional_tasks:[],calendar_entries:[]};
+  const advisory={focus:[{title:'Priority',why:'Focus'}],recommendations:[],attention:[]};
+  assert.equal(validateDraft({...draft,advisory}).advisory,advisory);
+  for(const invalid of [null,{focus:'bad',recommendations:[],attention:[]},{...advisory,focus:Array(11).fill({title:'Too many'})},{...advisory,focus:[{title:' '}]},{...advisory,attention:[{title:'Request',due_date:'2026-02-30'}]},{...advisory,attention:[{title:'Request',status:'Unknown'}]}])assert.throws(()=>validateDraft({...draft,advisory:invalid}));
+});
 test('company creation rejects duplicate and empty brand names',async()=>{
   for(const brand_names of [['Neuherbs',' neuherbs '],[],['']]){
     const r=await invoke({method:'POST',action:'create-company',body:{company_name:'Global Healthfit',brand_names},headers:{cookie:'bfb_portal_access=admin'},fetcher:loggedIn(true)});assert.equal(r.statusCode,400);
