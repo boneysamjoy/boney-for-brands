@@ -51,6 +51,17 @@
       "has": [
         {
           "type": "host",
+          "value": "client\\.boneyforbrands\\.com"
+        }
+      ],
+      "destination": "/consulting-portal",
+      "permanent": false
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
           "value": "portal\\.boneyforbrands\\.com"
         }
       ],
