@@ -108,3 +108,24 @@ The intended permanent portal address is portal.boneyforbrands.com. It is not co
 Launch requires Vercel Production Supabase settings, a Vercel custom domain, DNS configuration
 with the domain provider, and updating the Client's Portal link in Wix. Merging GitHub code does
 not modify the Wix website or its navigation. User authorised finishing setup on 8 December 2026.
+
+## Monthly consultation sections
+
+The dashboard order is Overview, Monthly Ongoing Tasks, This Month’s Focus, Strategic
+Recommendations, Your Attention Needed, Additional Tasks, Notes, Monthly Calendar.
+
+These three new sections are entered separately for each brand and reporting month:
+- Focus: up to 10 priorities and why they matter.
+- Recommendations: up to 30 entries, each with a title, observation, recommended action and expected benefit.
+- Attention: up to 50 requests, each with context, a client owner, optional response date and status
+  (Awaiting input, In discussion, Resolved). The response date may extend into a later month.
+
+The administrator records updates; client accounts remain read-only. There are no email notifications,
+client submissions or automatic approval actions. Save Draft keeps consultation content private;
+Publish to client captures it with the rest of that month's dashboard. A new month starts empty.
+Historical publications without these sections render empty states and never read newer draft data.
+
+Migration 20261208082727_monthly_advisory_sections.sql adds a JSONB field to portal_months and updates
+the existing atomic load/save/publish functions. Existing month RLS and revision checks apply.
+Older tabs that omit advisory preserve the stored consultation content when saving. Apply the migration
+before deploying this version. The change does not republish any dashboard or insert sample advice.

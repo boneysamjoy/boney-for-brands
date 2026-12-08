@@ -1,0 +1,20 @@
+.advisory-description{font-size:14px;line-height:1.8;max-width:730px;margin:-6px 0 23px;color:#6a7d8b}
+.advisory-entries{display:grid;gap:18px}
+.advisory-card{position:relative;min-width:0;padding:24px;border:1px solid #dce6ed;border-radius:12px;background:linear-gradient(130deg,#f8fbfe,#fff);box-shadow:0 3px 12px #18374f05}
+.advisory-card-head{display:flex;gap:14px;justify-content:space-between;align-items:flex-start;margin-bottom:16px}
+.advisory-index{color:#547693;font:11px var(--mono);letter-spacing:1px}
+.advisory-card h3{font:500 18px/1.6 var(--body);color:#203e56;overflow-wrap:anywhere;margin-top:8px;white-space:pre-wrap}
+.advisory-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.advisory-grid .wide{grid-column:1/-1}
+.advisory-grid label{font-size:12px;color:#52697b;font-weight:500}
+.advisory-grid input,.advisory-grid textarea,.advisory-grid select{font-size:15px;font-weight:400;background:#fff;line-height:1.8}
+.advisory-grid textarea{min-height:100px}
+.advisory-label{display:block;font-size:11px;font-weight:500;color:#6a7d8b;margin-bottom:6px}
+.advisory-value{font-size:15px;line-height:1.85;color:#344f63;white-space:pre-wrap;overflow-wrap:anywhere}
+.advisory-empty{padding:22px;background:#f6f9fc;border:1px dashed #dce6ed;border-radius:10px;font-size:14px;color:#788b9a}
+#attention-section .advisory-card{border-left:3px solid #d4b479;background:linear-gradient(130deg,#fffcf7,#fff)}
+.attention-state{display:inline-block;padding:4px 10px;border-radius:5px;background:#f5eddb;color:#7d622e;font-size:12px;margin-left:auto}
+.attention-state.resolved{background:#e5f0ec;color:#356c56}
+.advisory-card .remove{padding:5px 10px;min-height:36px;font-size:12px;white-space:nowrap}
+@media(max-width:600px){.advisory-card{padding:18px 15px}.advisory-grid{grid-template-columns:1fr;gap:16px}.advisory-card h3{font-size:17px}.advisory-grid input,.advisory-grid textarea,.advisory-grid select{font-size:16px}.advisory-description{font-size:13px}.advisory-section .section-title .push-right{margin-left:0}.advisory-value{font-size:15px}}
+@media print{.advisory-card{box-shadow:none;break-inside:avoid}.advisory-value{font-size:12px}}

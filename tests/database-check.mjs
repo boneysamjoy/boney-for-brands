@@ -9,7 +9,7 @@ await db.exec(`create role anon; create role authenticated; create schema auth;
 create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz);
 create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
 grant usage on schema auth to authenticated; grant execute on function auth.uid() to authenticated;`);
-for(const file of ['001_initial_schema.sql','002_dashboard_operations.sql','003_companies_and_brands.sql'])await db.exec(await readFile(new URL('../supabase/migrations/'+file,import.meta.url),'utf8'));
+for(const file of ['001_initial_schema.sql','002_dashboard_operations.sql','003_companies_and_brands.sql','20261208082727_monthly_advisory_sections.sql'])await db.exec(await readFile(new URL('../supabase/migrations/'+file,import.meta.url),'utf8'));
 const owner=randomUUID(),clientA=randomUUID(),clientB=randomUUID();
 for(const [id,email] of [[owner,'owner@example.com'],[clientA,'a@example.com'],[clientB,'b@example.com']])await db.query('insert into auth.users values($1,$2,now())',[id,email]);
 await db.query('insert into public.portal_admins(user_id) values($1)',[owner]);
@@ -22,8 +22,13 @@ await asUser(owner);assert.equal(await scalar('select public.portal_is_admin()')
 let a=await save(draft('Client A')),b=await save(draft('Client B'));
 await db.query('select public.portal_grant_client_access($1,$2)',[a.client.id,'a@example.com']);
 await db.query('select public.portal_grant_client_access($1,$2)',[b.client.id,'b@example.com']);
+a.advisory={focus:[{title:'Category leadership',why:'Build trust'}],recommendations:[{title:'Positioning',observation:'Unclear offer',recommendation:'Clarify the message',benefit:'Easier choice'}],attention:[{title:'Approve priority',details:'Confirm direction',owner:'Founder',due_date:'2026-12-20',status:'Awaiting input'}]};
+a=await save(a);assert.equal(a.advisory.focus[0].title,'Category leadership');
+const legacy=structuredClone(a);delete legacy.advisory;a=await save(legacy);assert.equal(a.advisory.attention[0].owner,'Founder');
+const next=await scalar('select public.portal_load_dashboard($1,$2)',[a.engagement.id,'2027-01-01']);assert.equal(next.advisory.focus.length,0);assert.equal(b.advisory.focus.length,0);
+for(const wrong of [{focus:'bad',recommendations:[],attention:[]},{focus:[{title:''}],recommendations:[],attention:[]},{focus:[],recommendations:[],attention:[{title:'Bad date',due_date:'2026-02-30'}]}]){const rejected=structuredClone(a);rejected.advisory=wrong;await assert.rejects(()=>save(rejected));}
 await db.query('select public.portal_publish_month($1)',[a.month.id]);await db.query('select public.portal_publish_month($1)',[b.month.id]);
-const stale=structuredClone(a);a.notes='Private changed note';a.client.brand_name='Private draft name';a=await save(a);
+const stale=structuredClone(a);a.advisory.focus[0].why='Private new strategy';a.notes='Private changed note';a.client.brand_name='Private draft name';a=await save(a);
 await assert.rejects(()=>save(stale),e=>e.code==='40001');
 const invalid=structuredClone(a);invalid.client.brand_name='MUST ROLL BACK';invalid.calendar_entries=[{title:'Wrong month',activity_date:'2027-01-02'}];
 await assert.rejects(()=>save(invalid),/reporting month/);
@@ -35,7 +40,7 @@ await asUser(clientA);assert.equal(await scalar('select public.portal_is_admin()
 assert.equal((await query('select * from public.portal_clients')).length,0);
 assert.equal((await query('select * from public.portal_notes')).length,0);
 const visible=await query('select * from public.portal_publications');assert.equal(visible.length,1);assert.equal(visible[0].client_id,a.client.id);
-assert.equal(visible[0].payload.notes,'Initial notes');assert.equal(visible[0].payload.overview.client.brand_name,'Client A');
+assert.equal(visible[0].payload.advisory.focus[0].why,'Build trust');assert.equal(visible[0].payload.notes,'Initial notes');assert.equal(visible[0].payload.overview.client.brand_name,'Client A');
 await assert.rejects(()=>db.query("insert into public.portal_clients(brand_name) values('unauthorised')"),/row-level security/);
 await assert.rejects(()=>save(a),/Administrator access/);
 await assert.rejects(()=>db.query('select public.portal_grant_client_access($1,$2)',[b.client.id,'a@example.com']),/Administrator access/);
@@ -64,4 +69,4 @@ await asUser(clientB);assert.equal((await query('select * from public.portal_acc
 await asUser(owner);await db.query('select public.portal_revoke_company_access($1,$2)',[company,'a@example.com']);
 await asUser(clientA);assert.equal((await query('select * from public.portal_accessible_brands()')).length,1);assert.equal((await query('select * from public.portal_publications')).length,1);
 await db.exec('reset role; set role anon');await assert.rejects(()=>db.query('select * from public.portal_publications'),/permission denied/);
-await db.close();console.log('PASS: all three migrations; atomic saves and company creation; revisions; dates; calendar; private drafts; cross-client/company isolation; selected-brand and all-brand permissions; scoped revocation; anonymous denial.');
+await db.close();console.log('PASS: all four migrations; monthly advisory validation, legacy saves preserve advice, next-month isolation, private/published consultation snapshots; atomic saves and company creation; revisions; dates; calendar; private drafts; cross-client/company isolation; selected-brand and all-brand permissions; scoped revocation; anonymous denial.');
