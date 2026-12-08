@@ -1,0 +1,51 @@
+/* Readable monthly consultation lists and a stronger hierarchy across the workspace. */
+#dashboard{font-size:14px}
+.section{padding:30px;border-color:#dce4ec;box-shadow:0 8px 26px #18374f0b,0 1px 3px #18374f05}
+.section-title h2{font-size:25px;letter-spacing:-.35px}
+.section-number{width:38px;height:38px;font-size:13px}
+.overview-grid label{font-size:12px;font-weight:500;color:#52697b}
+.overview-grid .field-value{font-size:15px;line-height:1.7;color:#20384a}
+.overview-grid input{font-size:14px}
+.ongoing-group{border:1px solid #dce5ed;border-radius:12px;overflow:hidden;background:#fff;box-shadow:0 3px 12px #18374f05}
+.ongoing-group+.ongoing-group{margin-top:22px}
+.ongoing-group h3{margin:0;padding:17px 20px;font:500 17px/1.5 var(--body);color:#203e56;border:0;border-radius:0;background:linear-gradient(100deg,#e9f0f7,#f3f7fa);border-bottom:1px solid #dce5ed}
+.ongoing-items{padding:4px 20px}
+.ongoing-items li{padding:17px 0;gap:13px;align-items:center}
+.ongoing-items li:before{width:6px;height:6px;flex:0 0 6px;margin-top:0;background:#4879a4}
+.ongoing-items .activity{font-size:16px;line-height:1.75;font-weight:400;color:#283f51}
+.ongoing-items input.activity{padding:11px 13px;background:#fff;border-color:#e2e9ef}
+.ongoing-items input.category{font-size:11px;padding:9px;line-height:1.5}
+.ongoing-items .remove{flex-shrink:0}
+body.readonly .ongoing-items li{align-items:flex-start}
+body.readonly .ongoing-items li:before{margin-top:11px}
+#task-rows td{font-size:14px;line-height:1.7}
+#task-rows input,#task-rows textarea,#task-rows select{font-size:13px;line-height:1.6}
+#tasks-table th{font-size:12px;letter-spacing:.15px;padding-top:16px;padding-bottom:16px}
+.notes-body,#notes{font-size:16px;line-height:1.9;padding:23px;color:#344f63}
+.calendar-event{font-size:13px;line-height:1.6}
+.date-button{font-size:14px;font-weight:500}
+.workflow-bar{box-shadow:0 4px 16px #18374f09;background:#fff}
+.brand-card{box-shadow:0 10px 26px #18374f0e,0 1px 3px #18374f05}
+.brand-card-name{font-size:31px}
+.brand-card-caption{font-size:13px}
+.workspace-head{padding:34px;box-shadow:0 10px 28px #18374f24}
+.workspace-head h1{font-size:42px}
+.workspace-head p{font-size:14px}
+#section-navigation a{font-size:13px}
+@media(max-width:850px){.ongoing-items li{flex-wrap:wrap}.ongoing-items .category{margin-left:19px;width:calc(100% - 19px)}.ongoing-items input.activity{flex-basis:calc(100% - 19px)}}
+@media(max-width:600px){
+  .section{padding:20px 17px}
+  .section-title h2{font-size:22px}
+  .section-title{gap:10px}
+  .section-number{min-width:32px;width:32px;height:32px}
+  .ongoing-group h3{font-size:16px;padding:15px}
+  .ongoing-items{padding:2px 14px}
+  .ongoing-items .activity{font-size:16px;line-height:1.8}
+  .ongoing-items input.activity{padding:10px}
+  .ongoing-items input.category{font-size:16px}
+  .overview-grid input,#task-rows input,#task-rows textarea,#task-rows select{font-size:16px}
+  .notes-body,#notes{padding:17px}
+  .calendar{min-width:840px}.calendar-event{overflow-wrap:normal;word-break:normal}
+  .workspace-head{padding:26px 20px}.workspace-head h1{font-size:34px}
+}
+@media print{.section,.ongoing-group,.workflow-bar{box-shadow:none}.ongoing-items .activity{font-size:12px}.ongoing-group h3{font-size:14px}.section-title h2{font-size:19px}}
