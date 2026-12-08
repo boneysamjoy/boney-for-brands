@@ -129,3 +129,16 @@ Migration 20261208082727_monthly_advisory_sections.sql adds a JSONB field to por
 the existing atomic load/save/publish functions. Existing month RLS and revision checks apply.
 Older tabs that omit advisory preserve the stored consultation content when saving. Apply the migration
 before deploying this version. The change does not republish any dashboard or insert sample advice.
+
+## Monochrome workspace
+
+The portal uses only black, white and greys, including status indicators and keyboard focus states.
+Its compact website header preserves the existing Wix logo/navigation. Desktop workspaces use sticky
+section navigation; mobile uses wrapping section links. Summary cards count the selected dashboard's
+ongoing activities, additional tasks, unresolved client requests and calendar entries. Client counts
+come only from published snapshots; administrators see the current draft. No performance claims,
+sales statistics or invented charts are shown. Cards link to their sections and update as drafts change.
+
+All existing portal stylesheets have neutral palettes; monochrome.css provides the workspace layout,
+paper surfaces, shadows and typography. A browser check verifies visible computed text, background and
+border colours are neutral, alongside real summary counts, mobile overflow and the existing user journeys.

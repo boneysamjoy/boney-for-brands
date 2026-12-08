@@ -3,12 +3,12 @@
 .site-logo{display:block;flex:0 0 auto;line-height:0}
 .site-logo img{display:block;width:197px;height:60px;object-fit:contain}
 .website-navigation{display:flex;align-items:center;gap:0;font-family:Poppins,Arial,sans-serif;font-size:14px;font-weight:300;line-height:21px}
-.website-navigation a{display:block;padding:0 15px;color:#000;text-decoration:none;white-space:nowrap}
+.website-navigation a{display:block;padding:0 15px;color:#000000;text-decoration:none;white-space:nowrap}
 .website-navigation a:hover,.website-navigation a[aria-current=page]{text-decoration:underline;text-underline-offset:2px}
 .website-navigation a:last-child{padding-right:30px}
 .mobile-navigation{display:none}
-.portal-account-bar{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:54px;padding:9px 4.5%;background:#fff;border-bottom:1px solid #e3e8ee}
-.portal-context{font:10px var(--mono);letter-spacing:1.4px;color:#68747e}
+.portal-account-bar{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:54px;padding:9px 4.5%;background:#ffffff;border-bottom:1px solid #e7e7e7}
+.portal-context{font:10px var(--mono);letter-spacing:1.4px;color:#727272}
 .portal-account-bar #account{min-width:0;gap:14px;flex-wrap:nowrap}
 .portal-account-bar #account-email{overflow-wrap:anywhere}
 .portal-account-bar #logout{white-space:nowrap;font-size:12px;padding:6px 10px}
@@ -17,11 +17,11 @@
   .site-logo img{width:164px;height:50px}
   .desktop-navigation{display:none}
   .mobile-navigation{display:block;position:relative}
-  .mobile-navigation summary{display:flex;align-items:center;gap:12px;cursor:pointer;padding:10px 0 10px 12px;list-style:none;color:#000;font:300 14px/21px Poppins,Arial,sans-serif;min-height:44px}
+  .mobile-navigation summary{display:flex;align-items:center;gap:12px;cursor:pointer;padding:10px 0 10px 12px;list-style:none;color:#000000;font:300 14px/21px Poppins,Arial,sans-serif;min-height:44px}
   .mobile-navigation summary::-webkit-details-marker{display:none}
   .mobile-navigation summary span{font-size:20px}
   .mobile-navigation[open] summary{margin-bottom:0}
-  .mobile-navigation .website-navigation{position:absolute;right:0;top:calc(100% + 12px);width:230px;max-width:calc(100vw - 48px);display:flex;flex-direction:column;align-items:stretch;padding:12px;background:#f0f0f0;border:1px solid #ddd;box-shadow:0 12px 25px #00000014;border-radius:6px}
+  .mobile-navigation .website-navigation{position:absolute;right:0;top:calc(100% + 12px);width:230px;max-width:calc(100vw - 48px);display:flex;flex-direction:column;align-items:stretch;padding:12px;background:#f0f0f0;border:1px solid #dddddd;box-shadow:0 12px 25px #00000014;border-radius:6px}
   .mobile-navigation .website-navigation a{padding:12px 15px;min-height:44px}
 }
 @media(max-width:600px){
