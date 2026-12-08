@@ -65,7 +65,13 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
   await page.getByText('Published strategy <img src=x onerror=alert(1)>',{exact:true}).waitFor();assert.equal(await page.getByText('Private strategy change',{exact:true}).count(),0);assert.equal(await page.locator('#focus-entries img').count(),0);assert.equal(await page.locator('.advisory-entries input,.advisory-entries textarea,.advisory-entries select').count(),0);assert.equal(await page.getByRole('button',{name:'+ Add priority',exact:true}).isVisible(),false);
   assert.equal(await page.locator('#notes-area img').count(),0);assert.equal(await page.getByRole('button',{name:'Save draft',exact:true}).isVisible(),false);assert.equal(await page.locator('.calendar-event').count(),2);
   await page.getByRole('button',{name:/Office visit on/}).click();assert.equal(await page.getByLabel('Activity',{exact:true}).isEnabled(),false);await page.getByRole('button',{name:'Close calendar editor',exact:true}).click();
+  assert.deepEqual(await page.locator('.summary-card strong').allTextContents(),['11','01','01','02']);
+  const nonGray=await page.evaluate(()=>[...document.querySelectorAll('body *')].flatMap(el=>{
+    const style=getComputedStyle(el);return ['color','backgroundColor','borderTopColor'].filter(key=>{const m=style[key].match(/^rgba?\((\d+), (\d+), (\d+)/);return m&&(m[1]!==m[2]||m[2]!==m[3]);}).map(key=>({tag:el.tagName,class:el.className,key,value:style[key]}));}));
+  assert.deepEqual(nonGray,[]);
   await page.screenshot({path:'/tmp/bfb-layered-client.png',fullPage:true});
+  await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));await page.screenshot({path:'/tmp/bfb-monochrome-top.png',fullPage:false});
+  await page.locator('#ongoing-section').screenshot({path:'/tmp/bfb-monochrome-ongoing.png'});
   await page.setViewportSize({width:390,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await page.locator('.mobile-navigation summary').click();
   assert.equal(await page.getByRole('navigation',{name:'Mobile website',exact:true}).isVisible(),true);

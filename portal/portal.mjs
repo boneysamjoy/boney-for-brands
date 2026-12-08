@@ -54,7 +54,7 @@ function setBusy(value) {
   for(const id of ['save','publish','client-picker','reporting-month','published-month','new-client','new-brand','create-company','all-dashboards','logout','access','preview','unpublish']) $(id).disabled=value;
   document.querySelectorAll('[data-open-brand]').forEach(button=>button.disabled=value);
 }
-function changed() { dirty=true; $('publication-status').textContent='Unsaved changes'; }
+function changed() { renderSummary();dirty=true; $('publication-status').textContent='Unsaved changes'; }
 function mayLeave() { return !dirty || confirm('You have unsaved changes. Discard them and continue?'); }
 function formatMonth(value) { return new Date(value.slice(0,7)+'-01T12:00:00Z').toLocaleDateString('en-GB',{month:'long',year:'numeric',timeZone:'Asia/Kolkata'}); }
 function formatDate(value) { return value ? new Date(value+'T12:00:00Z').toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric',timeZone:'Asia/Kolkata'}) : '—'; }
@@ -65,6 +65,12 @@ function freshClient() {
 }
 function clientBundle(p) { return {client:p.payload.overview.client,engagement:p.payload.overview.engagement,
   month:{id:p.month_id,reporting_month:p.reporting_month,revision:p.payload.month_revision},ongoing_tasks:p.payload.ongoing_tasks || [],additional_tasks:p.payload.additional_tasks || [],advisory:p.payload.advisory||blankAdvisory(),notes:p.payload.notes || '',calendar_entries:p.payload.calendar_entries || [],publication:{published_at:p.published_at}}; }
+function renderSummary() {
+  if(!data)return;
+  const metrics=[['Ongoing activities',data.ongoing_tasks.length,'Engagement scope','#ongoing-section'],['Additional tasks',data.additional_tasks.length,'This month’s work plan','#additional-section'],['Client requests',(data.advisory?.attention||[]).filter(r=>r.status!=='Resolved').length,'Awaiting input or discussion','#attention-section'],['Calendar activities',data.calendar_entries.length,'Scheduled this month','#calendar-section']];
+  const symbols=['<rect x="4" y="4" width="12" height="12" rx="3"/><path d="M7 10h6M10 7v6"/>','<path d="M5 6h10M5 10h10M5 14h7"/>','<path d="M5 15 15 5M6 5h9v9"/>','<rect x="4" y="5" width="12" height="11" rx="2"/><path d="M4 9h12M7 3v4M13 3v4"/>'];
+  $('workspace-summary').innerHTML=metrics.map(([label,value,caption,href],index)=>`<a class="summary-card" href="${href}"><div class="summary-card-top"><span>${label}</span><span class="summary-symbol" aria-hidden="true">${`<svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">${symbols[index]}</svg>`}</span></div><strong>${String(value).padStart(2,'0')}</strong><span class="summary-caption">${caption}</span></a>`).join('');
+}
 function renderOverview() {
   $('overview').innerHTML=fields.map(([group,key,label,type='text'],i)=>{
     const value=data[group][key]??'';
@@ -149,7 +155,7 @@ function render() {
   const matches=data.publication && Number(data.publication.engagement_revision)===Number(data.engagement.revision)&&Number(data.publication.month_revision)===Number(data.month.revision);
   $('publication-status').textContent=!isAdmin()?'Published':dirty?'Unsaved changes':!data.publication?'Private draft':matches?'Published':'Draft changes · Previously published';
   $('unpublish').hidden=!data.publication;
-  renderOverview();renderOngoing();renderAdvisory();renderTasks();renderNotes();renderCalendar();
+  renderSummary();renderOverview();renderOngoing();renderAdvisory();renderTasks();renderNotes();renderCalendar();
 }
 function populatePickers(preferredClient) {
   $('client-picker').innerHTML=clients.map(c=>`<option value="${esc(c.id)}">${esc(c.brand_name)}</option>`).join('');
@@ -326,5 +332,12 @@ async function changeAccess(action) {
   catch(e){$('access-message').textContent=e.message}finally{buttons.forEach(b=>b.disabled=false)}
 }
 $('access-form').onsubmit=e=>{e.preventDefault();changeAccess('grant-access')};$('revoke-access').onclick=()=>changeAccess('revoke-access');
+function markCurrentSection(id) {
+  document.querySelectorAll('#section-navigation a').forEach(link=>{const active=link.hash==='#'+id;link.classList.toggle('is-current',active);if(active)link.setAttribute('aria-current','location');else link.removeAttribute('aria-current');});
+}
+$('section-navigation').addEventListener('click',event=>{const link=event.target.closest('a');if(link)markCurrentSection(link.hash.slice(1));});
+markCurrentSection('engagement-section');
+const sectionObserver=new IntersectionObserver(entries=>{const visible=entries.filter(entry=>entry.isIntersecting).sort((a,b)=>a.boundingClientRect.top-b.boundingClientRect.top);if(visible[0])markCurrentSection(visible[0].target.id);},{rootMargin:'-5% 0px -65% 0px',threshold:0});
+document.querySelectorAll('#dashboard-fields > section').forEach(section=>sectionObserver.observe(section));
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
 (async()=>{try{await enterWorkspace()}catch(e){$('login-screen').hidden=false;$('workspace').hidden=true;$('account').hidden=true;message(e.status===401?'':e.message,e.status!==401)}})();
